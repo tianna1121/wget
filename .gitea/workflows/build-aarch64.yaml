@@ -57,7 +57,7 @@ jobs:
 
           echo "=== Configuring for AArch64 ==="
           CPPFLAGS="-I/opt/cross-deps/include" \
-          LDFLAGS="-L/opt/cross-deps/lib -static" \
+          LDFLAGS="-L/opt/cross-deps/lib" \
           ./configure \
             --host=aarch64-linux-gnu \
             --prefix=/usr \

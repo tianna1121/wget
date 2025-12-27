@@ -71,7 +71,7 @@ jobs:
 
           echo "=== Configuring for LoongArch64 ==="
           CPPFLAGS="-I/opt/cross-deps/include" \
-          LDFLAGS="-L/opt/cross-deps/lib -static" \
+          LDFLAGS="-L/opt/cross-deps/lib" \
           ./configure \
             --host=loongarch64-unknown-linux-gnu \
             --prefix=/usr \

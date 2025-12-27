@@ -57,7 +57,7 @@ jobs:
 
           echo "=== Configuring for RISC-V 64 ==="
           CPPFLAGS="-I/opt/cross-deps/include" \
-          LDFLAGS="-L/opt/cross-deps/lib -static" \
+          LDFLAGS="-L/opt/cross-deps/lib" \
           ./configure \
             --host=riscv64-linux-gnu \
             --prefix=/usr \

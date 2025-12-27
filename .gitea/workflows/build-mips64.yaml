@@ -57,7 +57,7 @@ jobs:
 
           echo "=== Configuring for MIPS64 ==="
           CPPFLAGS="-I/opt/cross-deps/include" \
-          LDFLAGS="-L/opt/cross-deps/lib -static" \
+          LDFLAGS="-L/opt/cross-deps/lib" \
           ./configure \
             --host=mips64el-linux-gnuabi64 \
             --prefix=/usr \

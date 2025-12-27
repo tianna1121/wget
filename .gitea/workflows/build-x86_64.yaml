@@ -36,7 +36,7 @@ jobs:
           touch aclocal.m4 configure Makefile.in lib/Makefile.in src/Makefile.in doc/Makefile.in
 
           echo "=== Configuring for x86_64 ==="
-          LDFLAGS="-static" \
+          LDFLAGS="" \
           ./configure \
             --prefix=/usr \
             --without-ssl \
