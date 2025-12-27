@@ -65,6 +65,9 @@ jobs:
         run: |
           export PATH=/opt/loongarch64/bin:$PATH
 
+          echo "=== Preventing configure regeneration ==="
+          touch aclocal.m4 configure Makefile.in lib/Makefile.in src/Makefile.in doc/Makefile.in
+
           echo "=== Configuring for LoongArch64 ==="
           CPPFLAGS="-I/opt/cross-deps/include" \
           LDFLAGS="-L/opt/cross-deps/lib -static" \

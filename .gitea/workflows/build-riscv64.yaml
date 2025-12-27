@@ -51,6 +51,9 @@ jobs:
 
       - name: Build wget for RISC-V 64
         run: |
+          echo "=== Preventing configure regeneration ==="
+          touch aclocal.m4 configure Makefile.in lib/Makefile.in src/Makefile.in doc/Makefile.in
+
           echo "=== Configuring for RISC-V 64 ==="
           CPPFLAGS="-I/opt/cross-deps/include" \
           LDFLAGS="-L/opt/cross-deps/lib -static" \
