@@ -1,0 +1,91 @@
+name: Build wget for x86_64
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
+    env:
+      TZ: Asia/Shanghai
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install toolchain and dependencies
+        run: |
+          apt-get update
+          apt-get install -y gcc g++ make git file curl tzdata \
+            autoconf automake libtool pkg-config zlib1g-dev gettext texinfo gperf
+
+          ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+          echo "=== Toolchain version ==="
+          gcc --version
+
+      - name: Clone repository
+        run: |
+          git clone --depth 1 http://gitea:3000/${{ github.repository }}.git .
+          ls -la
+
+      - name: Build wget for x86_64
+        run: |
+          echo "=== Configuring for x86_64 ==="
+          LDFLAGS="-static" \
+          ./configure \
+            --prefix=/usr \
+            --without-ssl \
+            --without-metalink \
+            --without-cares \
+            --without-libpsl \
+            --without-libidn \
+            --without-libuuid \
+            --with-zlib \
+            --disable-pcre \
+            --disable-pcre2
+
+          echo "=== Building ==="
+          make -j$(nproc)
+
+          echo "=== Installing ==="
+          make DESTDIR=$(pwd)/install install
+
+          echo "=== Build complete ==="
+          ls -la install/usr/bin/ || true
+          file install/usr/bin/wget || true
+
+      - name: Package artifacts
+        run: |
+          cd install
+          tar -czvf ../wget-x86_64.tar.gz .
+          cd ..
+          ls -lh wget-x86_64.tar.gz
+
+      - name: Upload to Artifact Repository
+        env:
+          PLATFORM_URL: ${{ secrets.PLATFORM_URL }}
+          PLATFORM_TOKEN: ${{ secrets.PLATFORM_TOKEN }}
+        run: |
+          if [ -z "$PLATFORM_URL" ] || [ -z "$PLATFORM_TOKEN" ]; then
+            echo "Warning: PLATFORM_URL or PLATFORM_TOKEN not set, skipping upload"
+            exit 0
+          fi
+
+          VERSION="1.24.5.$(date +%Y%m%d%H%M%S)"
+
+          curl -X POST "${PLATFORM_URL}/api/v1/artifacts/" \
+            -H "Authorization: Bearer ${PLATFORM_TOKEN}" \
+            -F "name=wget-x86_64" \
+            -F "description=GNU Wget network downloader (x86_64)" \
+            -F "version=${VERSION}" \
+            -F "git_commit=${{ github.sha }}" \
+            -F "git_branch=${{ github.ref_name }}" \
+            -F "git_repo=${{ github.repository }}" \
+            -F "build_config=configure --without-ssl" \
+            -F "compiler_version=gcc" \
+            -F "workflow_name=${{ github.workflow }}" \
+            -F "workflow_run_id=${{ github.run_number }}" \
+            -F "file=@wget-x86_64.tar.gz"
+
+          echo "Upload complete!"

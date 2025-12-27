@@ -1,0 +1,114 @@
+name: Build wget for AArch64
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
+    env:
+      TZ: Asia/Shanghai
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install toolchain and dependencies
+        run: |
+          apt-get update
+          apt-get install -y gcc-aarch64-linux-gnu make git file curl tzdata \
+            autoconf automake libtool pkg-config wget gettext texinfo gperf
+
+          ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+          echo "=== Toolchain version ==="
+          aarch64-linux-gnu-gcc --version
+
+      - name: Clone repository
+        run: |
+          git clone --depth 1 http://gitea:3000/${{ github.repository }}.git .
+          ls -la
+
+      - name: Build zlib for AArch64
+        run: |
+          echo "=== Downloading zlib ==="
+          mkdir -p /tmp/zlib-build && cd /tmp/zlib-build
+          wget -q https://zlib.net/zlib-1.3.1.tar.gz
+          tar -xzf zlib-1.3.1.tar.gz
+          cd zlib-1.3.1
+
+          echo "=== Building zlib for AArch64 ==="
+          CC=aarch64-linux-gnu-gcc \
+          AR=aarch64-linux-gnu-ar \
+          RANLIB=aarch64-linux-gnu-ranlib \
+          ./configure --prefix=/opt/cross-deps --static
+
+          make -j$(nproc)
+          make install
+
+          echo "=== zlib installed ==="
+          ls -la /opt/cross-deps/lib/
+
+      - name: Build wget for AArch64
+        run: |
+          echo "=== Configuring for AArch64 ==="
+          CPPFLAGS="-I/opt/cross-deps/include" \
+          LDFLAGS="-L/opt/cross-deps/lib -static" \
+          ./configure \
+            --host=aarch64-linux-gnu \
+            --prefix=/usr \
+            --without-ssl \
+            --without-metalink \
+            --without-cares \
+            --without-libpsl \
+            --without-libidn \
+            --without-libuuid \
+            --with-zlib=/opt/cross-deps \
+            --disable-pcre \
+            --disable-pcre2 \
+            CC=aarch64-linux-gnu-gcc
+
+          echo "=== Building ==="
+          make -j$(nproc)
+
+          echo "=== Installing ==="
+          make DESTDIR=$(pwd)/install install
+
+          echo "=== Build complete ==="
+          ls -la install/usr/bin/ || true
+          file install/usr/bin/wget || true
+
+      - name: Package artifacts
+        run: |
+          cd install
+          tar -czvf ../wget-aarch64.tar.gz .
+          cd ..
+          ls -lh wget-aarch64.tar.gz
+
+      - name: Upload to Artifact Repository
+        env:
+          PLATFORM_URL: ${{ secrets.PLATFORM_URL }}
+          PLATFORM_TOKEN: ${{ secrets.PLATFORM_TOKEN }}
+        run: |
+          if [ -z "$PLATFORM_URL" ] || [ -z "$PLATFORM_TOKEN" ]; then
+            echo "Warning: PLATFORM_URL or PLATFORM_TOKEN not set, skipping upload"
+            exit 0
+          fi
+
+          VERSION="1.24.5.$(date +%Y%m%d%H%M%S)"
+
+          curl -X POST "${PLATFORM_URL}/api/v1/artifacts/" \
+            -H "Authorization: Bearer ${PLATFORM_TOKEN}" \
+            -F "name=wget-aarch64" \
+            -F "description=GNU Wget network downloader (AArch64)" \
+            -F "version=${VERSION}" \
+            -F "git_commit=${{ github.sha }}" \
+            -F "git_branch=${{ github.ref_name }}" \
+            -F "git_repo=${{ github.repository }}" \
+            -F "build_config=configure --host=aarch64-linux-gnu --without-ssl" \
+            -F "compiler_version=gcc-aarch64-linux-gnu" \
+            -F "workflow_name=${{ github.workflow }}" \
+            -F "workflow_run_id=${{ github.run_number }}" \
+            -F "file=@wget-aarch64.tar.gz"
+
+          echo "Upload complete!"
