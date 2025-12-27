@@ -52,6 +52,7 @@ jobs:
       - name: Build wget for MIPS64
         run: |
           echo "=== Preventing configure regeneration ==="
+          rm -f GNUmakefile maint.mk
           touch aclocal.m4 configure Makefile.in lib/Makefile.in src/Makefile.in doc/Makefile.in
 
           echo "=== Configuring for MIPS64 ==="

@@ -66,6 +66,7 @@ jobs:
           export PATH=/opt/loongarch64/bin:$PATH
 
           echo "=== Preventing configure regeneration ==="
+          rm -f GNUmakefile maint.mk
           touch aclocal.m4 configure Makefile.in lib/Makefile.in src/Makefile.in doc/Makefile.in
 
           echo "=== Configuring for LoongArch64 ==="
